@@ -1,0 +1,2021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vaani - AI Document Assistant</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a2e;
+            color: #ffffff;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Animated starry background */
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .star {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 2s infinite alternate;
+        }
+
+        @keyframes twinkle {
+            0% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+            position: relative;
+            z-index: 1;
+            backdrop-filter: blur(5px);
+        }
+
+        /* Left Panel - Chat */
+        .chat-panel {
+            flex: 1;
+            background: rgba(16, 16, 30, 0.9);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            border-radius: 20px;
+            margin: 20px 10px 20px 20px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+
+        .header {
+            padding: 20px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px 20px 0 0;
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: 300;
+            letter-spacing: 3px;
+            margin: 0;
+            color: #ffffff;
+        }
+
+        .menu-button {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            font-size: 1.2rem;
+        }
+
+        .menu-button:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.1);
+        }
+
+        .menu-dropdown {
+            position: absolute;
+            top: 60px;
+            right: 25px;
+            background: rgba(16, 16, 30, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            padding: 10px 0;
+            min-width: 200px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+            display: none;
+            z-index: 1000;
+        }
+
+        .menu-dropdown.show {
+            display: block;
+        }
+
+        .menu-option {
+            padding: 12px 20px;
+            cursor: pointer;
+            color: white;
+            transition: background 0.3s;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .menu-option:hover {
+            background: rgba(102, 126, 234, 0.3);
+        }
+
+        .menu-option i {
+            width: 16px;
+            font-size: 0.9rem;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 15px 20px;
+            border-radius: 20px;
+            position: relative;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        .message.user {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            align-self: flex-end;
+            margin-left: auto;
+        }
+
+        .message.bot {
+            background: rgba(255, 255, 255, 0.1);
+            align-self: flex-start;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .message.bot .controls {
+            margin-top: 10px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .message.bot .controls button {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .message.bot .controls button:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .message.bot .controls button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Text selection highlighting */
+        .selectable-text {
+            user-select: text;
+            cursor: text;
+        }
+
+        .text-selected {
+            background: rgba(102, 126, 234, 0.3);
+            border-radius: 3px;
+            padding: 2px;
+        }
+
+        /* Audio controls */
+        .audio-controls {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .audio-progress {
+            width: 60px;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .audio-progress-bar {
+            height: 100%;
+            background: #667eea;
+            width: 0%;
+            transition: width 0.1s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .input-area {
+            padding: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 0 0 20px 20px;
+        }
+
+        .input-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            position: relative;
+            z-index: 1;
+        }
+
+        #messageInput {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 25px;
+            font-size: 1rem;
+            outline: none;
+            transition: all 0.3s;
+            z-index: 1;
+            position: relative;
+            pointer-events: auto;
+            user-select: text;
+        }
+
+        #messageInput::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        #messageInput:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.3);
+        }
+
+        #messageInput:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .input-buttons {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .input-buttons button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.1rem;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .input-buttons button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .input-buttons button:active {
+            transform: translateY(0);
+        }
+
+        /* Global drop zone */
+        .drop-active {
+            background: rgba(102, 126, 234, 0.1) !important;
+        }
+        
+        .drop-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(102, 126, 234, 0.2);
+            z-index: 9999;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+            color: white;
+            backdrop-filter: blur(10px);
+        }
+
+        /* Right Panel - Document Viewer */
+        .document-panel {
+            width: 400px;
+            background: rgba(16, 16, 30, 0.9);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            border-radius: 20px;
+            margin: 20px 20px 20px 10px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            display: none;
+        }
+
+        .document-panel.visible {
+            display: flex;
+        }
+
+        .document-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px 20px 0 0;
+        }
+
+        .document-header h3 {
+            font-size: 1.2rem;
+            font-weight: 300;
+        }
+
+        .document-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .document-controls button {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .document-controls button:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .document-viewer {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .document-content {
+            background: white;
+            color: black;
+            padding: 20px;
+            border-radius: 10px;
+            line-height: 1.6;
+            font-family: 'Times New Roman', serif;
+            position: relative;
+            user-select: text;
+            cursor: text;
+        }
+        
+        /* Text selection popup */
+        .selection-popup {
+            position: absolute;
+            background: rgba(16, 16, 30, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            padding: 8px;
+            display: none;
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        .selection-popup button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 6px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            margin: 0 2px;
+            transition: all 0.3s;
+        }
+        
+        .selection-popup button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .highlight {
+            background: yellow;
+            padding: 2px 4px;
+            border-radius: 3px;
+            animation: highlightPulse 1s ease-in-out;
+        }
+
+        @keyframes highlightPulse {
+            0%, 100% { background: yellow; }
+            50% { background: orange; }
+        }
+
+        .control-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+        
+        /* Language dropdown */
+        .language-dropdown {
+            position: relative;
+        }
+        
+        .dropdown-menu {
+            position: absolute;
+            bottom: 55px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(16, 16, 30, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 15px;
+            padding: 10px 0;
+            min-width: 150px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+            display: none;
+            z-index: 1000;
+        }
+        
+        .dropdown-menu.show {
+            display: block;
+        }
+        
+        .dropdown-option {
+            padding: 10px 15px;
+            cursor: pointer;
+            color: white;
+            transition: background 0.3s;
+            font-size: 0.9rem;
+        }
+        
+        .dropdown-option:hover {
+            background: rgba(102, 126, 234, 0.3);
+        }
+        
+        .dropdown-option.active {
+            background: rgba(102, 126, 234, 0.5);
+        }
+
+        /* Loading spinner */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #667eea;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .error {
+            color: #ff6b6b;
+            background: rgba(255, 107, 107, 0.1);
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 107, 107, 0.3);
+        }
+
+        .success {
+            color: #51cf66;
+            background: rgba(81, 207, 102, 0.1);
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid rgba(81, 207, 102, 0.3);
+        }
+
+        /* Mobile responsiveness */
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .chat-panel {
+                margin: 10px;
+                border-radius: 15px;
+            }
+            
+            .document-panel {
+                width: 100%;
+                height: 50vh;
+                margin: 10px;
+                border-radius: 15px;
+            }
+            
+            .header h1 {
+                font-size: 1.5rem;
+            }
+        }
+
+        /* Recording indicator */
+        .recording {
+            background: #ff6b6b !important;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        /* Hidden file input */
+        #fileInput {
+            display: none;
+        }
+        
+        /* Status indicator */
+        .status-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 10px 15px;
+            background: rgba(16, 16, 30, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            color: white;
+            font-size: 0.9rem;
+            backdrop-filter: blur(10px);
+            display: none;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <!-- Animated starry background -->
+    <div class="stars" id="stars"></div>
+
+    <!-- Drop overlay -->
+    <div class="drop-overlay" id="dropOverlay">
+        📁 Drop your file here
+    </div>
+    
+    <!-- Status indicator -->
+    <div class="status-indicator" id="statusIndicator">
+        Current Language: 🇺🇸 English
+    </div>
+    
+    <div class="container">
+        <!-- Chat Panel -->
+        <div class="chat-panel">
+            <div class="header">
+                <h1>VAANI</h1>
+                <button id="menuBtn" class="menu-button" title="Menu">
+                    ⋮
+                </button>
+                <div id="menuDropdown" class="menu-dropdown">
+                    <div class="menu-option" onclick="saveChat()">
+                        <i class="fas fa-save"></i> Save Chat
+                    </div>
+                    <div class="menu-option" onclick="loadChat()">
+                        <i class="fas fa-folder-open"></i> Load Chat
+                    </div>
+                    <div class="menu-option" onclick="exportChat()">
+                        <i class="fas fa-download"></i> Export Chat
+                    </div>
+                    <div class="menu-option" onclick="clearChat()">
+                        <i class="fas fa-trash"></i> Clear Chat
+                    </div>
+                    <div class="menu-option" onclick="showChatHistory()">
+                        <i class="fas fa-history"></i> Chat History
+                    </div>
+                    <div class="menu-option" onclick="showQuotaStatus()">
+                        <i class="fas fa-chart-bar"></i> API Usage
+                    </div>
+                </div>
+            </div>
+            
+            <div class="chat-messages" id="chatMessages">
+                <div class="message bot">
+                    <div>Hello! I'm Vaani, your AI document assistant. Upload a document to get started, and I'll help you find information within it. 📚</div>
+                </div>
+            </div>
+            
+            <div class="input-area">
+                <input type="file" id="fileInput" accept=".pdf,.txt,.doc,.docx" style="display: none;" />
+                
+                <div class="input-container" style="position: relative; z-index: 10;">
+                    <input type="text" id="messageInput" placeholder="Type your query or speak..." autocomplete="off" tabindex="1" style="background: rgba(255, 255, 255, 0.1) !important; border: 2px solid rgba(255, 255, 255, 0.3) !important; color: white !important; padding: 15px 20px !important; border-radius: 25px !important; font-size: 1rem !important; outline: none !important; flex: 1 !important; z-index: 100 !important; position: relative !important; pointer-events: auto !important; -webkit-user-select: text !important; user-select: text !important; -webkit-appearance: none !important; appearance: none !important;" />
+                    <div class="input-buttons">
+                        <div class="language-dropdown">
+                            <button id="translateBtn" class="control-btn" title="Select Language">
+                                🌐
+                            </button>
+                            <div id="languageDropdown" class="dropdown-menu">
+                                <div class="dropdown-option" data-lang="en">🇺🇸 English</div>
+                                <div class="dropdown-option" data-lang="hi">🇮🇳 हिंदी</div>
+                                <div class="dropdown-option" data-lang="ta">🇮🇳 தமிழ்</div>
+                                <div class="dropdown-option" data-lang="te">🇮🇳 తెలుగు</div>
+                                <div class="dropdown-option" data-lang="bn">🇮🇳 বাংলা</div>
+                            </div>
+                        </div>
+                        <button id="attachFileBtn" class="control-btn" title="Attach File">
+                            📎
+                        </button>
+                        <button id="micBtn" title="Voice Input">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                        <button id="sendBtn" title="Send Message">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Document Panel -->
+        <div class="document-panel" id="documentPanel">
+            <div class="document-header">
+                <h3 id="documentTitle">Document Viewer</h3>
+                <div class="document-controls">
+                    <button onclick="zoomIn()"><i class="fas fa-search-plus"></i></button>
+                    <button onclick="zoomOut()"><i class="fas fa-search-minus"></i></button>
+                    <button onclick="closeDocument()"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+            
+            <div class="document-viewer">
+                <div class="document-content" id="documentContent">
+                    No document loaded
+                </div>
+                <!-- Text selection popup -->
+                <div class="selection-popup" id="selectionPopup">
+                    <button onclick="speakSelectedText()">
+                        <i class="fas fa-volume-up"></i> Speak
+                    </button>
+                    <button onclick="translateSelectedDocText()">
+                        <i class="fas fa-language"></i> Translate
+                    </button>
+                    <button onclick="askAboutSelection()">
+                        <i class="fas fa-question"></i> Ask AI
+                    </button>
+                </div>
+            </div>
+            
+            <div class="language-selector">
+                <button id="readAloudBtn" onclick="toggleDocumentReadAloud()" style="width: 100%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; color: white; padding: 12px; border-radius: 10px; cursor: pointer;">
+                    <i class="fas fa-play"></i> <span id="readAloudText">Start Reading</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration - add your Gemini API key before use
+        const GEMINI_API_KEY = 'YOUR_GEMINI_API_KEY';
+        const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+        const HELP_DESK_PHONE = '+91-XXX-XXXX-XXX';
+        
+        // Global variables
+        let currentDocument = '';
+        let documentText = '';
+        let isRecording = false;
+        let recognition = null;
+        let currentLanguage = 'en';
+        let zoomLevel = 1;
+        let chatHistory = [];
+        
+        // API quota management
+        let apiRequestCount = 0;
+        let lastRequestTime = 0;
+        let quotaResetTime = null;
+        const DAILY_QUOTA_LIMIT = 50;
+        const MIN_REQUEST_INTERVAL = 2000; // 2 seconds between requests
+        const QUOTA_STORAGE_KEY = 'vaaniApiQuota';
+        
+        // Load quota info from storage
+        function loadQuotaInfo() {
+            const stored = localStorage.getItem(QUOTA_STORAGE_KEY);
+            if (stored) {
+                const data = JSON.parse(stored);
+                const today = new Date().toDateString();
+                if (data.date === today) {
+                    apiRequestCount = data.count || 0;
+                } else {
+                    // New day, reset counter
+                    apiRequestCount = 0;
+                    saveQuotaInfo();
+                }
+            }
+        }
+        
+        function saveQuotaInfo() {
+            const data = {
+                count: apiRequestCount,
+                date: new Date().toDateString(),
+                resetTime: quotaResetTime
+            };
+            localStorage.setItem(QUOTA_STORAGE_KEY, JSON.stringify(data));
+        }
+        
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            createStars();
+            initializeEventListeners();
+            initializeSpeechRecognition();
+            
+            // Load quota info and voices
+            loadQuotaInfo();
+            
+            if ('speechSynthesis' in window) {
+                speechSynthesis.getVoices();
+                speechSynthesis.onvoiceschanged = function() {
+                    const voices = speechSynthesis.getVoices();
+                    console.log('Available voices:', voices.map(v => `${v.name} (${v.lang})`));
+                };
+            }
+            
+            // Enhanced input field initialization
+            setTimeout(() => {
+                const input = document.getElementById('messageInput');
+                if (input) {
+                    console.log('Initializing input field...');
+                    
+                    // Force properties
+                    input.disabled = false;
+                    input.readOnly = false;
+                    input.style.pointerEvents = 'auto';
+                    input.style.userSelect = 'text';
+                    input.style.webkitUserSelect = 'text';
+                    
+                    // Input functionality
+                    input.addEventListener('click', function() {
+                        this.focus();
+                    });
+                    
+                    // Try to focus
+                    input.focus();
+                }
+            }, 1000);
+        });
+        
+        // Create animated stars background
+        function createStars() {
+            const starsContainer = document.getElementById('stars');
+            for (let i = 0; i < 100; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.animationDelay = Math.random() * 2 + 's';
+                starsContainer.appendChild(star);
+            }
+        }
+        
+        // Initialize event listeners
+        function initializeEventListeners() {
+            const messageInput = document.getElementById('messageInput');
+            if (!messageInput) {
+                console.error('Message input not found!');
+                return;
+            }
+            
+            // Function to ensure input stays functional
+            function ensureInputFunctional() {
+                messageInput.disabled = false;
+                messageInput.readOnly = false;
+                messageInput.removeAttribute('disabled');
+                messageInput.removeAttribute('readonly');
+                messageInput.style.pointerEvents = 'auto';
+                messageInput.tabIndex = 1;
+            }
+            
+            // Initial setup
+            ensureInputFunctional();
+            
+            // Add event listeners
+            document.getElementById('sendBtn').addEventListener('click', sendMessage);
+            
+            messageInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+            
+            messageInput.addEventListener('focus', function(e) {
+                e.target.style.borderColor = '#667eea';
+                console.log('Input focused - ensuring functionality');
+                ensureInputFunctional();
+            });
+            
+            messageInput.addEventListener('blur', function(e) {
+                e.target.style.borderColor = 'rgba(255, 255, 255, 0.2)';
+            });
+            
+            messageInput.addEventListener('click', function(e) {
+                console.log('Input clicked - ensuring functionality');
+                ensureInputFunctional();
+                this.focus();
+            });
+            
+            // Periodically ensure input remains functional
+            setInterval(() => {
+                if (document.activeElement !== messageInput) {
+                    ensureInputFunctional();
+                }
+            }, 2000);
+            
+            // Other buttons
+            document.getElementById('micBtn').addEventListener('click', toggleSpeechRecognition);
+            document.getElementById('fileInput').addEventListener('change', handleFileUpload);
+            document.getElementById('translateBtn').addEventListener('click', toggleLanguageDropdown);
+            document.getElementById('attachFileBtn').addEventListener('click', function() {
+                document.getElementById('fileInput').click();
+            });
+            
+            // Language dropdown options
+            document.querySelectorAll('.dropdown-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    const lang = this.dataset.lang;
+                    const text = this.textContent;
+                    selectLanguage(lang, text);
+                });
+            });
+            
+            // Global drop zone
+            setupGlobalDropZone();
+            
+            // Menu functionality
+            setupMenuFunctionality();
+        }
+        
+        // Initialize speech recognition
+        function initializeSpeechRecognition() {
+            if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                recognition = new SpeechRecognition();
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                recognition.lang = currentLanguage + '-IN';
+                
+                recognition.onresult = function(event) {
+                    const transcript = event.results[0][0].transcript;
+                    document.getElementById('messageInput').value = transcript;
+                    sendMessage();
+                };
+                
+                recognition.onerror = function(event) {
+                    console.error('Speech recognition error:', event.error);
+                    showError('Speech recognition failed. Please try again.');
+                };
+                
+                recognition.onend = function() {
+                    isRecording = false;
+                    const micBtn = document.getElementById('micBtn');
+                    micBtn.classList.remove('recording');
+                };
+            }
+        }
+        
+        // Toggle speech recognition
+        function toggleSpeechRecognition() {
+            if (!recognition) {
+                showError('Speech recognition is not supported in your browser.');
+                return;
+            }
+            
+            const micBtn = document.getElementById('micBtn');
+            
+            if (isRecording) {
+                recognition.stop();
+                isRecording = false;
+                micBtn.classList.remove('recording');
+            } else {
+                recognition.lang = currentLanguage + '-IN';
+                recognition.start();
+                isRecording = true;
+                micBtn.classList.add('recording');
+            }
+        }
+        
+        // Setup global drag and drop zone
+        function setupGlobalDropZone() {
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                document.body.addEventListener(eventName, preventDefaults, false);
+            });
+            
+            document.body.addEventListener('dragenter', showDropOverlay, false);
+            document.body.addEventListener('dragover', showDropOverlay, false);
+            document.body.addEventListener('dragleave', hideDropOverlay, false);
+            document.body.addEventListener('drop', handleGlobalDrop, false);
+        }
+        
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        
+        function showDropOverlay(e) {
+            document.getElementById('dropOverlay').style.display = 'flex';
+        }
+        
+        function hideDropOverlay(e) {
+            // Only hide if we're leaving the document body
+            if (e.relatedTarget === null) {
+                document.getElementById('dropOverlay').style.display = 'none';
+            }
+        }
+        
+        function handleGlobalDrop(e) {
+            document.getElementById('dropOverlay').style.display = 'none';
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileUpload({ target: { files: files } });
+            }
+        }
+        
+        // Handle file upload
+        async function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            showMessage('system', `Uploading file: ${file.name}...`);
+            
+            try {
+                const text = await extractTextFromFile(file);
+                if (text) {
+                    documentText = text;
+                    currentDocument = file.name;
+                    showDocument(text, file.name);
+                    showMessage('system', `✅ Document "${file.name}" loaded successfully! You can now ask questions about it.`);
+                    
+                    // Re-focus and re-enable input field after upload
+                    setTimeout(() => {
+                        const input = document.getElementById('messageInput');
+                        if (input) {
+                            console.log('Re-enabling input after document upload');
+                            input.disabled = false;
+                            input.readOnly = false;
+                            input.style.pointerEvents = 'auto';
+                            input.focus();
+                            
+                            // Test if input is working
+                            input.click();
+                        }
+                    }, 100);
+                } else {
+                    showError('Could not extract text from the file. Please try a different format.');
+                }
+            } catch (error) {
+                showError(`Error processing file: ${error.message}`);
+            }
+        }
+        
+        // Extract text from different file types
+        async function extractTextFromFile(file) {
+            const fileType = file.type;
+            const fileName = file.name.toLowerCase();
+            
+            if (fileType === 'application/pdf' || fileName.endsWith('.pdf')) {
+                return await extractTextFromPDF(file);
+            } else if (fileType === 'text/plain' || fileName.endsWith('.txt')) {
+                return await extractTextFromTxt(file);
+            } else {
+                throw new Error('Unsupported file type. Please upload PDF or TXT files.');
+            }
+        }
+        
+        // Extract text from PDF using PDF.js
+        async function extractTextFromPDF(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+            let fullText = '';
+            
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const textContent = await page.getTextContent();
+                const pageText = textContent.items.map(item => item.str).join(' ');
+                fullText += pageText + '\n\n';
+            }
+            
+            return fullText;
+        }
+        
+        // Extract text from TXT file
+        async function extractTextFromTxt(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = e => resolve(e.target.result);
+                reader.onerror = reject;
+                reader.readAsText(file);
+            });
+        }
+        
+        // Show document in the viewer
+        function showDocument(text, filename) {
+            document.getElementById('documentTitle').textContent = filename;
+            const docContent = document.getElementById('documentContent');
+            docContent.textContent = text;
+            document.getElementById('documentPanel').classList.add('visible');
+            
+            // Setup text selection for document
+            setupDocumentTextSelection();
+            
+            // Ensure input field remains functional after document load
+            setTimeout(() => {
+                const input = document.getElementById('messageInput');
+                if (input) {
+                    console.log('Ensuring input remains functional after document load');
+                    input.disabled = false;
+                    input.readOnly = false;
+                    input.removeAttribute('disabled');
+                    input.removeAttribute('readonly');
+                    input.style.pointerEvents = 'auto';
+                    input.tabIndex = 1;
+                }
+            }, 50);
+        }
+        
+        // Setup text selection on document
+        function setupDocumentTextSelection() {
+            const docContent = document.getElementById('documentContent');
+            const selectionPopup = document.getElementById('selectionPopup');
+            
+            // Remove any existing listeners first
+            const oldDocContent = docContent.cloneNode(true);
+            docContent.parentNode.replaceChild(oldDocContent, docContent);
+            const newDocContent = document.getElementById('documentContent');
+            
+            newDocContent.addEventListener('mouseup', function(e) {
+                const selectedText = window.getSelection().toString().trim();
+                if (selectedText && selectedText.length > 0) {
+                    // Store selected text globally
+                    window.currentSelectedText = selectedText;
+                    
+                    // Position popup near selection within the document viewer
+                    const rect = window.getSelection().getRangeAt(0).getBoundingClientRect();
+                    const viewerRect = document.querySelector('.document-viewer').getBoundingClientRect();
+                    
+                    // Calculate position relative to the viewport
+                    let leftPos = rect.left - viewerRect.left + 10;
+                    let topPos = rect.bottom - viewerRect.top + 5;
+                    
+                    // Keep popup within viewer bounds
+                    const popupWidth = 200;
+                    const popupHeight = 50;
+                    
+                    if (leftPos + popupWidth > viewerRect.width) {
+                        leftPos = rect.left - viewerRect.left - popupWidth - 10;
+                    }
+                    
+                    if (topPos + popupHeight > viewerRect.height) {
+                        topPos = rect.top - viewerRect.top - popupHeight - 5;
+                    }
+                    
+                    selectionPopup.style.left = Math.max(10, leftPos) + 'px';
+                    selectionPopup.style.top = Math.max(10, topPos) + 'px';
+                    selectionPopup.style.display = 'block';
+                } else {
+                    selectionPopup.style.display = 'none';
+                }
+            });
+            
+            // Hide popup when clicking elsewhere - but don't interfere with input
+            document.addEventListener('click', function(e) {
+                // Don't interfere with input field
+                if (e.target.id === 'messageInput') {
+                    return;
+                }
+                
+                if (!e.target.closest('.selection-popup') && !e.target.closest('.document-content')) {
+                    selectionPopup.style.display = 'none';
+                    window.getSelection().removeAllRanges();
+                }
+            });
+        }
+        
+        // Send message to Gemini AI with quota management
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            // Check quota before proceeding
+            if (!checkApiQuota()) {
+                return;
+            }
+            
+            input.value = '';
+            showMessage('user', message);
+            
+            if (!documentText) {
+                showMessage('bot', 'Please upload a document first so I can help you with questions about it.');
+                return;
+            }
+            
+            // Check rate limiting
+            const now = Date.now();
+            if (now - lastRequestTime < MIN_REQUEST_INTERVAL) {
+                const waitTime = Math.ceil((MIN_REQUEST_INTERVAL - (now - lastRequestTime)) / 1000);
+                showMessage('system', `⏳ Please wait ${waitTime} seconds between requests to avoid rate limits.`);
+                return;
+            }
+            
+            try {
+                showMessage('bot', '<div class="loading"></div>', true);
+                showMessage('system', `📊 API Usage: ${apiRequestCount + 1}/${DAILY_QUOTA_LIMIT} requests today`);
+                
+                console.log('Sending message to AI:', message);
+                
+                // Generate AI response
+                const response = await generateAIResponse(message);
+                
+                // Remove loading message
+                const messages = document.getElementById('chatMessages');
+                if (messages.lastChild && messages.lastChild.innerHTML.includes('loading')) {
+                    messages.removeChild(messages.lastChild);
+                }
+                
+                console.log('AI Response received:', response);
+                showMessage('bot', response);
+                
+                // Highlight relevant text in document
+                highlightTextInDocument(response);
+                
+            } catch (error) {
+                console.error('Detailed Error:', {
+                    message: error.message,
+                    stack: error.stack,
+                    documentLength: documentText ? documentText.length : 0,
+                    apiUrl: GEMINI_API_URL
+                });
+                
+                const messages = document.getElementById('chatMessages');
+                if (messages.lastChild && messages.lastChild.innerHTML.includes('loading')) {
+                    messages.removeChild(messages.lastChild);
+                }
+                
+                // Handle quota exceeded error specifically
+                if (error.message.includes('429') || error.message.includes('quota')) {
+                    handleQuotaExceeded(error.message);
+                } else {
+                    showError(`Sorry, I encountered an error: ${error.message}. Please check the console for details.`);
+                }
+            }
+        }
+        
+        // Generate AI response with intelligent quota management
+        async function generateAIResponse(query) {
+            try {
+                console.log('=== API Request Info ===');
+                console.log('API URL:', GEMINI_API_URL);
+                console.log('Quota usage:', `${apiRequestCount}/${DAILY_QUOTA_LIMIT}`);
+                console.log('Document text length:', documentText ? documentText.length : 0);
+                console.log('User query:', query);
+                
+                // Update request tracking
+                lastRequestTime = Date.now();
+                apiRequestCount++;
+                saveQuotaInfo();
+                
+                // Optimize prompt to reduce token usage
+                const maxDocLength = 1500; // Reduced for quota efficiency
+                const truncatedDoc = documentText ? documentText.substring(0, maxDocLength) : '';
+                
+                const fullPrompt = documentText ? 
+                    `Doc: ${truncatedDoc}${documentText.length > maxDocLength ? '...[truncated]' : ''}\n\nQ: ${query}\n\nA (based only on doc, or say "Not found in document. Contact ${HELP_DESK_PHONE}"):` :
+                    query;
+                
+                const requestBody = {
+                    contents: [{
+                        parts: [{ text: fullPrompt }]
+                    }],
+                    generationConfig: {
+                        temperature: 0.5, // Lower for more focused responses
+                        maxOutputTokens: 200 // Reduced to save quota
+                    }
+                };
+                
+                console.log('Making API request...');
+                
+                const response = await fetch(GEMINI_API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+                
+                console.log('Response status:', response.status);
+                
+                const responseText = await response.text();
+                
+                if (!response.ok) {
+                    // Revert request count on error
+                    apiRequestCount--;
+                    saveQuotaInfo();
+                    
+                    // Parse error for better handling
+                    let errorData;
+                    try {
+                        errorData = JSON.parse(responseText);
+                    } catch {
+                        errorData = { error: { message: responseText } };
+                    }
+                    
+                    throw new Error(`API Error ${response.status}: ${JSON.stringify(errorData)}`);
+                }
+                
+                const data = JSON.parse(responseText);
+                
+                if (!data.candidates || !data.candidates[0] || !data.candidates[0].content) {
+                    apiRequestCount--; // Revert on invalid response
+                    saveQuotaInfo();
+                    throw new Error(`Invalid response structure: ${JSON.stringify(data)}`);
+                }
+                
+                const result = data.candidates[0].content.parts[0].text;
+                console.log('✅ API request successful. Quota:', `${apiRequestCount}/${DAILY_QUOTA_LIMIT}`);
+                
+                return result;
+                
+            } catch (error) {
+                console.error('=== API Error Details ===');
+                console.error('Error:', error.message);
+                throw error;
+            }
+        }
+        
+        // Translation using Gemini API
+        async function translateText(text, fromLang, toLang) {
+            if (fromLang === toLang) return text;
+            
+            const languageMap = {
+                'en': 'English',
+                'hi': 'Hindi',
+                'ta': 'Tamil',
+                'te': 'Telugu',
+                'bn': 'Bengali'
+            };
+            
+            const targetLanguage = languageMap[toLang] || toLang;
+            
+            try {
+                const response = await fetch(GEMINI_API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [{ text: `Translate to ${targetLanguage}: ${text}` }]
+                        }],
+                        generationConfig: {
+                            maxOutputTokens: 200,
+                            temperature: 0.3
+                        }
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`Translation API error: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (data.candidates && data.candidates[0] && data.candidates[0].content) {
+                    return data.candidates[0].content.parts[0].text;
+                } else {
+                    throw new Error('Invalid translation response');
+                }
+                
+            } catch (error) {
+                console.error('Translation error:', error);
+                return text; // Return original text if translation fails
+            }
+        }
+        
+        // Highlight text in document viewer
+        function highlightTextInDocument(response) {
+            const documentContent = document.getElementById('documentContent');
+            const sentences = response.split('.').map(s => s.trim()).filter(s => s.length > 10);
+            
+            let content = documentContent.textContent;
+            
+            sentences.forEach(sentence => {
+                const words = sentence.split(' ').filter(w => w.length > 3);
+                words.forEach(word => {
+                    const cleanWord = word.replace(/[^\w]/g, '');
+                    if (cleanWord.length > 3 && content.toLowerCase().includes(cleanWord.toLowerCase())) {
+                        const regex = new RegExp(`\\b${cleanWord}\\b`, 'gi');
+                        content = content.replace(regex, `<span class="highlight">${cleanWord}</span>`);
+                    }
+                });
+            });
+            
+            documentContent.innerHTML = content;
+        }
+        
+        // Show message in chat
+        function showMessage(type, message, isHtml = false) {
+            const messagesContainer = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            
+            if (isHtml) {
+                messageDiv.innerHTML = message;
+            } else {
+                const textDiv = document.createElement('div');
+                textDiv.className = 'selectable-text';
+                textDiv.textContent = message;
+                messageDiv.appendChild(textDiv);
+            }
+            
+            if (type === 'bot' && !isHtml) {
+                const controls = document.createElement('div');
+                controls.className = 'controls';
+                const messageId = 'msg_' + Date.now();
+                messageDiv.id = messageId;
+                
+                controls.innerHTML = `
+                    <button onclick="toggleSpeech('${messageId}')" id="speak_${messageId}">
+                        <i class="fas fa-play"></i> Speak
+                    </button>
+                    <button onclick="translateMessage('${messageId}')">
+                        <i class="fas fa-language"></i> Translate
+                    </button>
+                    <button onclick="enableTextSelection('${messageId}')">
+                        <i class="fas fa-mouse-pointer"></i> Select Text
+                    </button>
+                `;
+                messageDiv.appendChild(controls);
+            }
+            
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+        
+        // Show error message
+        function showError(message) {
+            showMessage('bot', `❌ ${message}`);
+        }
+        
+        // Global variables for speech control
+        let currentUtterance = null;
+        let isPlaying = false;
+        let currentMessageId = null;
+        
+        // Text-to-speech functionality with play/pause
+        function toggleSpeech(messageId) {
+            const messageElement = document.getElementById(messageId);
+            const textElement = messageElement.querySelector('.selectable-text');
+            const speakBtn = document.getElementById(`speak_${messageId}`);
+            
+            if (!('speechSynthesis' in window)) {
+                showError('Text-to-speech is not supported in your browser.');
+                return;
+            }
+            
+            if (currentUtterance && isPlaying && currentMessageId === messageId) {
+                // Pause
+                speechSynthesis.cancel();
+                isPlaying = false;
+                speakBtn.innerHTML = '<i class="fas fa-play"></i> Speak';
+                currentUtterance = null;
+                currentMessageId = null;
+            } else {
+                // Stop any current speech
+                speechSynthesis.cancel();
+                
+                // Start new speech
+                const text = textElement.textContent;
+                currentUtterance = new SpeechSynthesisUtterance(text);
+                currentUtterance.lang = currentLanguage === 'en' ? 'en-US' : currentLanguage + '-IN';
+                
+                currentUtterance.onstart = () => {
+                    isPlaying = true;
+                    currentMessageId = messageId;
+                    speakBtn.innerHTML = '<i class="fas fa-pause"></i> Pause';
+                };
+                
+                currentUtterance.onend = () => {
+                    isPlaying = false;
+                    currentMessageId = null;
+                    speakBtn.innerHTML = '<i class="fas fa-play"></i> Speak';
+                    currentUtterance = null;
+                };
+                
+                speechSynthesis.speak(currentUtterance);
+            }
+        }
+        
+        // Enhanced speakText function with better language support
+        function speakText(text) {
+            if (!('speechSynthesis' in window)) {
+                showError('Text-to-speech is not supported in your browser.');
+                return;
+            }
+            
+            speechSynthesis.cancel(); // Stop any current speech
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            
+            // Enhanced language mapping with fallbacks
+            const langMap = {
+                'en': ['en-US', 'en-GB', 'en'],
+                'hi': ['hi-IN', 'hi'],
+                'ta': ['ta-IN', 'ta'],
+                'te': ['te-IN', 'te'],
+                'bn': ['bn-IN', 'bn', 'hi-IN'] // Fallback to Hindi if Bengali not available
+            };
+            
+            const possibleLangs = langMap[currentLanguage] || ['en-US'];
+            
+            // Try to find the best available voice
+            const voices = speechSynthesis.getVoices();
+            let selectedVoice = null;
+            
+            for (const langCode of possibleLangs) {
+                selectedVoice = voices.find(voice => 
+                    voice.lang.toLowerCase().includes(langCode.toLowerCase())
+                );
+                if (selectedVoice) break;
+            }
+            
+            if (selectedVoice) {
+                utterance.voice = selectedVoice;
+                utterance.lang = selectedVoice.lang;
+                console.log(`Using voice: ${selectedVoice.name} (${selectedVoice.lang})`);
+            } else {
+                utterance.lang = possibleLangs[0];
+                console.log(`No specific voice found, using lang: ${utterance.lang}`);
+            }
+            
+            utterance.rate = 0.8;
+            utterance.pitch = 1.0;
+            utterance.volume = 1.0;
+            
+            utterance.onerror = function(e) {
+                console.error('Speech error:', e);
+                if (e.error !== 'canceled') {
+                    showError(`Speech failed for ${currentLanguage}. Trying English...`);
+                    // Fallback to English
+                    const fallbackUtterance = new SpeechSynthesisUtterance(text);
+                    fallbackUtterance.lang = 'en-US';
+                    fallbackUtterance.rate = 0.8;
+                    speechSynthesis.speak(fallbackUtterance);
+                }
+            };
+            
+            speechSynthesis.speak(utterance);
+        }
+        
+        // Global variable for document reading
+        let documentReadingUtterance = null;
+        let isDocumentReading = false;
+        
+        // Toggle document read aloud
+        function toggleDocumentReadAloud() {
+            const btn = document.getElementById('readAloudBtn');
+            const btnText = document.getElementById('readAloudText');
+            const btnIcon = btn.querySelector('i');
+            
+            if (!documentText) {
+                showError('No document loaded to read aloud.');
+                return;
+            }
+            
+            if (!('speechSynthesis' in window)) {
+                showError('Text-to-speech is not supported in your browser.');
+                return;
+            }
+            
+            if (isDocumentReading) {
+                // Stop reading - no error message
+                speechSynthesis.cancel();
+                isDocumentReading = false;
+                btnIcon.className = 'fas fa-play';
+                btnText.textContent = 'Start Reading';
+                btn.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                console.log('Document reading stopped by user');
+            } else {
+                // Start reading
+                speechSynthesis.cancel(); // Stop any other speech
+                
+                documentReadingUtterance = new SpeechSynthesisUtterance(documentText);
+                
+                // Improved language mapping
+                const langMap = {
+                    'en': 'en-US',
+                    'hi': 'hi-IN',
+                    'ta': 'ta-IN',
+                    'te': 'te-IN',
+                    'bn': 'bn-IN'
+                };
+                
+                documentReadingUtterance.lang = langMap[currentLanguage] || 'en-US';
+                documentReadingUtterance.rate = 0.8;
+                documentReadingUtterance.pitch = 1.0;
+                documentReadingUtterance.volume = 1.0;
+                
+                documentReadingUtterance.onstart = () => {
+                    isDocumentReading = true;
+                    btnIcon.className = 'fas fa-stop';
+                    btnText.textContent = 'Stop Reading';
+                    btn.style.background = 'linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%)';
+                };
+                
+                documentReadingUtterance.onend = () => {
+                    isDocumentReading = false;
+                    btnIcon.className = 'fas fa-play';
+                    btnText.textContent = 'Start Reading';
+                    btn.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                };
+                
+                documentReadingUtterance.onerror = (e) => {
+                    console.error('Speech synthesis error:', e);
+                    // Only show error if it wasn't a user cancellation
+                    if (e.error !== 'canceled' && e.error !== 'interrupted') {
+                        isDocumentReading = false;
+                        btnIcon.className = 'fas fa-play';
+                        btnText.textContent = 'Start Reading';
+                        btn.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                        showError('Speech synthesis failed. Please try again.');
+                    }
+                };
+                
+                speechSynthesis.speak(documentReadingUtterance);
+            }
+        }
+        
+        // Legacy function - kept for compatibility
+        function readAloud() {
+            toggleDocumentReadAloud();
+        }
+        
+        // Document viewer controls
+        function zoomIn() {
+            zoomLevel += 0.1;
+            document.getElementById('documentContent').style.transform = `scale(${zoomLevel})`;
+        }
+        
+        function zoomOut() {
+            zoomLevel = Math.max(0.5, zoomLevel - 0.1);
+            document.getElementById('documentContent').style.transform = `scale(${zoomLevel})`;
+        }
+        
+        function closeDocument() {
+            document.getElementById('documentPanel').classList.remove('visible');
+            documentText = '';
+            currentDocument = '';
+        }
+        
+        // Language dropdown functionality
+        function toggleLanguageDropdown() {
+            const dropdown = document.getElementById('languageDropdown');
+            dropdown.classList.toggle('show');
+        }
+        
+        function selectLanguage(lang, text) {
+            currentLanguage = lang;
+            document.getElementById('statusIndicator').textContent = `Current Language: ${text}`;
+            document.getElementById('statusIndicator').style.display = 'block';
+            
+            // Update active state
+            document.querySelectorAll('.dropdown-option').forEach(opt => opt.classList.remove('active'));
+            document.querySelector(`[data-lang="${lang}"]`).classList.add('active');
+            
+            // Hide dropdown
+            document.getElementById('languageDropdown').classList.remove('show');
+            
+            // Hide status after 3 seconds
+            setTimeout(() => {
+                document.getElementById('statusIndicator').style.display = 'none';
+            }, 3000);
+        }
+        
+        // Translate message functionality
+        async function translateMessage(messageId) {
+            const messageElement = document.getElementById(messageId);
+            const textElement = messageElement.querySelector('.selectable-text');
+            const originalText = textElement.textContent;
+            
+            try {
+                // For demo - in production, integrate with Google Translate API
+                const translatedText = await translateText(originalText, 'en', currentLanguage);
+                
+                // Show translation in a new message
+                showMessage('bot', `🌐 Translation (${getCurrentLanguageName()}): ${translatedText}`);
+                
+            } catch (error) {
+                showError('Translation failed. Please try again.');
+            }
+        }
+        
+        // Enable text selection for partial translation/speech
+        function enableTextSelection(messageId) {
+            const messageElement = document.getElementById(messageId);
+            const textElement = messageElement.querySelector('.selectable-text');
+            
+            // Add selection event listener
+            textElement.addEventListener('mouseup', function() {
+                const selectedText = window.getSelection().toString().trim();
+                if (selectedText) {
+                    showTextSelectionOptions(selectedText, messageId);
+                }
+            });
+            
+            // Visual feedback
+            textElement.style.backgroundColor = 'rgba(102, 126, 234, 0.1)';
+            textElement.style.border = '1px dashed rgba(102, 126, 234, 0.3)';
+            textElement.style.borderRadius = '5px';
+            textElement.style.padding = '5px';
+            
+            showMessage('system', '✋ Text selection enabled. Select any text to translate or read aloud.');
+        }
+        
+        // Show options for selected text
+        function showTextSelectionOptions(selectedText, messageId) {
+            const optionsHtml = `
+                <div style="background: rgba(255, 255, 255, 0.1); padding: 10px; border-radius: 10px; margin: 5px 0;">
+                    <strong>Selected:</strong> "${selectedText.substring(0, 50)}${selectedText.length > 50 ? '...' : ''}"
+                    <div style="margin-top: 8px;">
+                        <button onclick="speakText('${selectedText.replace(/'/g, "\\'")}')'" style="background: rgba(102, 126, 234, 0.7); border: none; color: white; padding: 5px 10px; border-radius: 5px; margin-right: 5px; cursor: pointer;">
+                            <i class="fas fa-volume-up"></i> Speak Selection
+                        </button>
+                        <button onclick="translateSelectedText('${selectedText.replace(/'/g, "\\'")}')'" style="background: rgba(102, 126, 234, 0.7); border: none; color: white; padding: 5px 10px; border-radius: 5px; cursor: pointer;">
+                            <i class="fas fa-language"></i> Translate Selection
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            showMessage('system', optionsHtml, true);
+        }
+        
+        // Translate selected text
+        async function translateSelectedText(text) {
+            try {
+                const translatedText = await translateText(text, 'en', currentLanguage);
+                showMessage('bot', `🌐 Translation: ${translatedText}`);
+            } catch (error) {
+                showError('Translation failed. Please try again.');
+            }
+        }
+        
+        // Get current language name
+        function getCurrentLanguageName() {
+            const langMap = {
+                'en': 'English',
+                'hi': 'Hindi',
+                'ta': 'Tamil',
+                'te': 'Telugu',
+                'bn': 'Bengali'
+            };
+            return langMap[currentLanguage] || 'Unknown';
+        }
+        
+        // Functions for document text selection
+        function speakSelectedText() {
+            if (window.currentSelectedText) {
+                speakText(window.currentSelectedText);
+                document.getElementById('selectionPopup').style.display = 'none';
+                window.getSelection().removeAllRanges();
+            }
+        }
+        
+        function translateSelectedDocText() {
+            if (window.currentSelectedText) {
+                translateSelectedText(window.currentSelectedText);
+                document.getElementById('selectionPopup').style.display = 'none';
+                window.getSelection().removeAllRanges();
+            }
+        }
+        
+        function askAboutSelection() {
+            if (window.currentSelectedText) {
+                const question = `Tell me about: "${window.currentSelectedText}"`;
+                document.getElementById('messageInput').value = question;
+                document.getElementById('selectionPopup').style.display = 'none';
+                window.getSelection().removeAllRanges();
+                sendMessage();
+            }
+        }
+        
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.language-dropdown')) {
+                document.getElementById('languageDropdown').classList.remove('show');
+            }
+        });
+        
+        // Menu functionality
+        function setupMenuFunctionality() {
+            const menuBtn = document.getElementById('menuBtn');
+            const menuDropdown = document.getElementById('menuDropdown');
+            
+            menuBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                menuDropdown.classList.toggle('show');
+            });
+            
+            // Close menu when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('.menu-dropdown') && !e.target.closest('.menu-button')) {
+                    menuDropdown.classList.remove('show');
+                }
+            });
+        }
+        
+        // Chat storage functions
+        function saveChat() {
+            const chatMessages = document.getElementById('chatMessages');
+            const messages = [];
+            
+            chatMessages.querySelectorAll('.message').forEach(msg => {
+                const isUser = msg.classList.contains('user');
+                const isBot = msg.classList.contains('bot');
+                const isSystem = msg.classList.contains('system');
+                
+                let type = 'user';
+                if (isBot) type = 'bot';
+                if (isSystem) type = 'system';
+                
+                const textContent = msg.querySelector('.selectable-text')?.textContent || msg.textContent;
+                
+                messages.push({
+                    type: type,
+                    content: textContent,
+                    timestamp: new Date().toISOString()
+                });
+            });
+            
+            const chatData = {
+                messages: messages,
+                document: currentDocument,
+                language: currentLanguage,
+                savedAt: new Date().toISOString()
+            };
+            
+            // Save to localStorage
+            const chatId = 'chat_' + Date.now();
+            const savedChats = JSON.parse(localStorage.getItem('vaaniChats') || '{}');
+            savedChats[chatId] = chatData;
+            localStorage.setItem('vaaniChats', JSON.stringify(savedChats));
+            
+            showMessage('system', `💾 Chat saved successfully! ID: ${chatId.substring(5)}`);
+            document.getElementById('menuDropdown').classList.remove('show');
+        }
+        
+        function loadChat() {
+            const savedChats = JSON.parse(localStorage.getItem('vaaniChats') || '{}');
+            const chatIds = Object.keys(savedChats);
+            
+            if (chatIds.length === 0) {
+                showMessage('system', '📭 No saved chats found.');
+                document.getElementById('menuDropdown').classList.remove('show');
+                return;
+            }
+            
+            // Show chat selection
+            let optionsHtml = '<div style="background: rgba(255, 255, 255, 0.1); padding: 15px; border-radius: 10px; margin: 10px 0;"><strong>Select a chat to load:</strong><br><br>';
+            
+            chatIds.forEach(chatId => {
+                const chat = savedChats[chatId];
+                const date = new Date(chat.savedAt).toLocaleString();
+                const messageCount = chat.messages.length;
+                
+                optionsHtml += `
+                    <button onclick="restoreChat('${chatId}')" style="display: block; width: 100%; margin: 5px 0; padding: 10px; background: rgba(102, 126, 234, 0.7); border: none; color: white; border-radius: 5px; cursor: pointer; text-align: left;">
+                        📅 ${date}<br>
+                        💬 ${messageCount} messages
+                        ${chat.document ? '<br>📄 ' + chat.document : ''}
+                    </button>
+                `;
+            });
+            
+            optionsHtml += '</div>';
+            showMessage('system', optionsHtml, true);
+            document.getElementById('menuDropdown').classList.remove('show');
+        }
+        
+        function restoreChat(chatId) {
+            const savedChats = JSON.parse(localStorage.getItem('vaaniChats') || '{}');
+            const chatData = savedChats[chatId];
+            
+            if (!chatData) {
+                showMessage('system', '❌ Chat not found.');
+                return;
+            }
+            
+            // Clear current chat
+            const chatMessages = document.getElementById('chatMessages');
+            chatMessages.innerHTML = '';
+            
+            // Restore messages
+            chatData.messages.forEach(msg => {
+                showMessage(msg.type, msg.content);
+            });
+            
+            // Restore settings
+            if (chatData.language) {
+                currentLanguage = chatData.language;
+                selectLanguage(chatData.language, getCurrentLanguageName());
+            }
+            
+            showMessage('system', `📂 Chat restored from ${new Date(chatData.savedAt).toLocaleString()}`);
+        }
+        
+        function exportChat() {
+            const chatMessages = document.getElementById('chatMessages');
+            let exportText = `VAANI Chat Export - ${new Date().toLocaleString()}\n`;
+            exportText += `Document: ${currentDocument || 'None'}\n`;
+            exportText += `Language: ${getCurrentLanguageName()}\n`;
+            exportText += `\n${'='.repeat(50)}\n\n`;
+            
+            chatMessages.querySelectorAll('.message').forEach(msg => {
+                const isUser = msg.classList.contains('user');
+                const isBot = msg.classList.contains('bot');
+                const isSystem = msg.classList.contains('system');
+                
+                let prefix = '👤 User: ';
+                if (isBot) prefix = '🤖 Vaani: ';
+                if (isSystem) prefix = '⚙️ System: ';
+                
+                const textContent = msg.querySelector('.selectable-text')?.textContent || msg.textContent;
+                exportText += prefix + textContent + '\n\n';
+            });
+            
+            // Create and download file
+            const blob = new Blob([exportText], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `vaani-chat-${Date.now()}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            showMessage('system', '📥 Chat exported successfully!');
+            document.getElementById('menuDropdown').classList.remove('show');
+        }
+        
+        function clearChat() {
+            if (confirm('Are you sure you want to clear the current chat? This cannot be undone.')) {
+                const chatMessages = document.getElementById('chatMessages');
+                chatMessages.innerHTML = '';
+                showMessage('bot', 'Hello! I\'m Vaani, your AI document assistant. Upload a document to get started, and I\'ll help you find information within it. 📚');
+                chatHistory = [];
+                showMessage('system', '🗑️ Chat cleared successfully!');
+            }
+            document.getElementById('menuDropdown').classList.remove('show');
+        }
+        
+        function showChatHistory() {
+            const savedChats = JSON.parse(localStorage.getItem('vaaniChats') || '{}');
+            const chatIds = Object.keys(savedChats);
+            
+            if (chatIds.length === 0) {
+                showMessage('system', '📭 No chat history found.');
+            } else {
+                let historyHtml = '<div style="background: rgba(255, 255, 255, 0.1); padding: 15px; border-radius: 10px; margin: 10px 0;"><strong>📚 Chat History:</strong><br><br>';
+                
+                chatIds.forEach(chatId => {
+                    const chat = savedChats[chatId];
+                    const date = new Date(chat.savedAt).toLocaleString();
+                    const messageCount = chat.messages.length;
+                    
+                    historyHtml += `
+                        📅 ${date} - 💬 ${messageCount} messages
+                        ${chat.document ? ' - 📄 ' + chat.document : ''}<br>
+                    `;
+                });
+                
+                historyHtml += '</div>';
+                showMessage('system', historyHtml, true);
+            }
+            
+            document.getElementById('menuDropdown').classList.remove('show');
+        }
+        
+        // Quota management functions
+        function checkApiQuota() {
+            if (apiRequestCount >= DAILY_QUOTA_LIMIT) {
+                const resetTime = new Date();
+                resetTime.setDate(resetTime.getDate() + 1);
+                resetTime.setHours(0, 0, 0, 0);
+                
+                const hoursUntilReset = Math.ceil((resetTime - new Date()) / (1000 * 60 * 60));
+                
+                showMessage('system', `🚫 Daily API quota exceeded (${DAILY_QUOTA_LIMIT} requests). Quota resets in ${hoursUntilReset} hours.`);
+                showMessage('system', `💡 Try these alternatives:\n• Use saved chats to review previous conversations\n• Export your current chat for reference\n• Upload a new document tomorrow`);
+                return false;
+            }
+            return true;
+        }
+        
+        function handleQuotaExceeded(errorMessage) {
+            // Extract retry time from error if available
+            let retrySeconds = 0;
+            const retryMatch = errorMessage.match(/retry in ([0-9.]+)s/);
+            if (retryMatch) {
+                retrySeconds = Math.ceil(parseFloat(retryMatch[1]));
+            }
+            
+            quotaResetTime = new Date(Date.now() + (retrySeconds * 1000));
+            saveQuotaInfo();
+            
+            if (retrySeconds > 0) {
+                const minutes = Math.ceil(retrySeconds / 60);
+                showMessage('system', `⏰ API quota exceeded. Please wait ${minutes} minutes before trying again.`);
+            } else {
+                showMessage('system', `🚫 Daily API quota exceeded. Service will resume tomorrow.`);
+            }
+            
+            showMessage('system', `💡 While waiting, you can:\n• Review your current document\n• Use the text selection features\n• Export your chat for reference\n• Try offline document reading with the 'Start Reading' feature`);
+        }
+        
+        // Add quota status to menu
+        function showQuotaStatus() {
+            const remaining = DAILY_QUOTA_LIMIT - apiRequestCount;
+            const resetTime = new Date();
+            resetTime.setDate(resetTime.getDate() + 1);
+            resetTime.setHours(0, 0, 0, 0);
+            const hoursUntilReset = Math.ceil((resetTime - new Date()) / (1000 * 60 * 60));
+            
+            let statusHtml = `<div style="background: rgba(255, 255, 255, 0.1); padding: 15px; border-radius: 10px; margin: 10px 0;">`;
+            statusHtml += `<strong>📊 API Quota Status</strong><br><br>`;
+            statusHtml += `<div style="background: rgba(102, 126, 234, 0.3); padding: 10px; border-radius: 5px; margin: 5px 0;">`;
+            statusHtml += `🔥 Used: ${apiRequestCount}/${DAILY_QUOTA_LIMIT} requests<br>`;
+            statusHtml += `⏳ Remaining: ${remaining} requests<br>`;
+            statusHtml += `🔄 Resets in: ${hoursUntilReset} hours`;
+            statusHtml += `</div>`;
+            
+            if (remaining < 10) {
+                statusHtml += `<div style="color: #ff6b6b; margin-top: 10px;">⚠️ Low quota remaining! Use wisely.</div>`;
+            }
+            
+            statusHtml += `</div>`;
+            
+            showMessage('system', statusHtml, true);
+            document.getElementById('menuDropdown').classList.remove('show');
+        }
+        
+        // Configure PDF.js worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    </script>
+</body>
+</html>
